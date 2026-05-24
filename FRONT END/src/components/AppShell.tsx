@@ -47,7 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Droplets className="h-5 w-5 text-sidebar-primary" />
             </div>
             <div>
-              <p className="font-display text-lg leading-none">AguaCiudad</p>
+              <p className="font-display text-lg leading-none">AquaSys</p>
               <p className="text-[11px] uppercase tracking-[0.18em] text-sidebar-foreground/60 mt-1">
                 Servicio municipal
               </p>
