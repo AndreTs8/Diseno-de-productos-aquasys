@@ -9,18 +9,31 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ReportarRouteImport } from './routes/reportar'
+import { Route as RegistroRouteImport } from './routes/registro'
 import { Route as PerfilRouteImport } from './routes/perfil'
 import { Route as MisReportesRouteImport } from './routes/mis-reportes'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as ConsumoRouteImport } from './routes/consumo'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminReportesRouteImport } from './routes/admin.reportes'
 import { Route as AdminNotificacionesRouteImport } from './routes/admin.notificaciones'
 import { Route as AdminAlertasTempranasRouteImport } from './routes/admin.alertas-tempranas'
 
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReportarRoute = ReportarRouteImport.update({
   id: '/reportar',
   path: '/reportar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegistroRoute = RegistroRouteImport.update({
+  id: '/registro',
+  path: '/registro',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PerfilRoute = PerfilRouteImport.update({
@@ -31,6 +44,11 @@ const PerfilRoute = PerfilRouteImport.update({
 const MisReportesRoute = MisReportesRouteImport.update({
   id: '/mis-reportes',
   path: '/mis-reportes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConsumoRoute = ConsumoRouteImport.update({
@@ -62,9 +80,12 @@ const AdminAlertasTempranasRoute = AdminAlertasTempranasRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/consumo': typeof ConsumoRoute
+  '/login': typeof LoginRoute
   '/mis-reportes': typeof MisReportesRoute
   '/perfil': typeof PerfilRoute
+  '/registro': typeof RegistroRoute
   '/reportar': typeof ReportarRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/admin/alertas-tempranas': typeof AdminAlertasTempranasRoute
   '/admin/notificaciones': typeof AdminNotificacionesRoute
   '/admin/reportes': typeof AdminReportesRoute
@@ -72,9 +93,12 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/consumo': typeof ConsumoRoute
+  '/login': typeof LoginRoute
   '/mis-reportes': typeof MisReportesRoute
   '/perfil': typeof PerfilRoute
+  '/registro': typeof RegistroRoute
   '/reportar': typeof ReportarRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/admin/alertas-tempranas': typeof AdminAlertasTempranasRoute
   '/admin/notificaciones': typeof AdminNotificacionesRoute
   '/admin/reportes': typeof AdminReportesRoute
@@ -83,9 +107,12 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/consumo': typeof ConsumoRoute
+  '/login': typeof LoginRoute
   '/mis-reportes': typeof MisReportesRoute
   '/perfil': typeof PerfilRoute
+  '/registro': typeof RegistroRoute
   '/reportar': typeof ReportarRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/admin/alertas-tempranas': typeof AdminAlertasTempranasRoute
   '/admin/notificaciones': typeof AdminNotificacionesRoute
   '/admin/reportes': typeof AdminReportesRoute
@@ -95,9 +122,12 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/consumo'
+    | '/login'
     | '/mis-reportes'
     | '/perfil'
+    | '/registro'
     | '/reportar'
+    | '/reset-password'
     | '/admin/alertas-tempranas'
     | '/admin/notificaciones'
     | '/admin/reportes'
@@ -105,9 +135,12 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/consumo'
+    | '/login'
     | '/mis-reportes'
     | '/perfil'
+    | '/registro'
     | '/reportar'
+    | '/reset-password'
     | '/admin/alertas-tempranas'
     | '/admin/notificaciones'
     | '/admin/reportes'
@@ -115,9 +148,12 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/consumo'
+    | '/login'
     | '/mis-reportes'
     | '/perfil'
+    | '/registro'
     | '/reportar'
+    | '/reset-password'
     | '/admin/alertas-tempranas'
     | '/admin/notificaciones'
     | '/admin/reportes'
@@ -126,9 +162,12 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ConsumoRoute: typeof ConsumoRoute
+  LoginRoute: typeof LoginRoute
   MisReportesRoute: typeof MisReportesRoute
   PerfilRoute: typeof PerfilRoute
+  RegistroRoute: typeof RegistroRoute
   ReportarRoute: typeof ReportarRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   AdminAlertasTempranasRoute: typeof AdminAlertasTempranasRoute
   AdminNotificacionesRoute: typeof AdminNotificacionesRoute
   AdminReportesRoute: typeof AdminReportesRoute
@@ -136,11 +175,25 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reportar': {
       id: '/reportar'
       path: '/reportar'
       fullPath: '/reportar'
       preLoaderRoute: typeof ReportarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/registro': {
+      id: '/registro'
+      path: '/registro'
+      fullPath: '/registro'
+      preLoaderRoute: typeof RegistroRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/perfil': {
@@ -155,6 +208,13 @@ declare module '@tanstack/react-router' {
       path: '/mis-reportes'
       fullPath: '/mis-reportes'
       preLoaderRoute: typeof MisReportesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/consumo': {
@@ -198,9 +258,12 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConsumoRoute: ConsumoRoute,
+  LoginRoute: LoginRoute,
   MisReportesRoute: MisReportesRoute,
   PerfilRoute: PerfilRoute,
+  RegistroRoute: RegistroRoute,
   ReportarRoute: ReportarRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   AdminAlertasTempranasRoute: AdminAlertasTempranasRoute,
   AdminNotificacionesRoute: AdminNotificacionesRoute,
   AdminReportesRoute: AdminReportesRoute,

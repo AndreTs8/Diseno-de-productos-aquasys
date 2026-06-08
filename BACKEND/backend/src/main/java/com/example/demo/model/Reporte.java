@@ -44,6 +44,6 @@ public class Reporte {
     private Double latitud;
     private Double longitud;
 
-    @Column(name = "foto_url", columnDefinition = "TEXT")
+    @Column(name = "foto_url", columnDefinition = "LONGTEXT")
     private String fotoUrl;
 }

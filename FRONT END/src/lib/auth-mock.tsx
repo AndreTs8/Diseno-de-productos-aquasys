@@ -1,79 +1,63 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import React, { createContext, useContext, useState, useEffect } from "react";
 
-export type AuthMode = "guest" | "registered";
-export type MockUser = {
+type UserType = {
+  id: number;
   nombre: string;
-  telefono: string;
   email: string;
-  colonia: string;
-  direccion: string;
+  telefono?: string;
+  rol: string;
 };
 
-const DEFAULT_USER: MockUser = {
-  nombre: "María González",
-  telefono: "55 1234 5678",
-  email: "maria.g@correo.mx",
-  colonia: "Centro",
-  direccion: "Av. Constitución 1245",
+type AuthContextType = {
+  user: UserType | null;
+  mode: "guest" | "registered" | "admin";
+  login: (userData: UserType) => void;
+  logout: () => void;
 };
 
-type Ctx = {
-  mode: AuthMode;
-  user: MockUser;
-  setMode: (m: AuthMode) => void;
-  updateUser: (patch: Partial<MockUser>) => void;
-};
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const AuthCtx = createContext<Ctx | null>(null);
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<UserType | null>(null);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [mode, setModeState] = useState<AuthMode>("guest");
-  const [user, setUser] = useState<MockUser>(DEFAULT_USER);
-
+  // Al cargar la app, verificamos si hay una sesión real activa en la BD
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const storedMode = localStorage.getItem("ac_mode");
-    if (storedMode === "registered" || storedMode === "guest") setModeState(storedMode);
-    const storedProfile = localStorage.getItem("ac_profile");
-    if (storedProfile) {
+    const storedUser = localStorage.getItem("user");
+    if (storedUser) {
       try {
-        setUser({ ...DEFAULT_USER, ...JSON.parse(storedProfile) });
-      } catch {
-        /* ignore */
+        setUser(JSON.parse(storedUser));
+      } catch (e) {
+        localStorage.removeItem("user");
       }
     }
   }, []);
 
-  const setMode = (m: AuthMode) => {
-    setModeState(m);
-    if (typeof window !== "undefined") localStorage.setItem("ac_mode", m);
+  const login = (userData: UserType) => {
+    setUser(userData);
+    localStorage.setItem("user", JSON.stringify(userData));
   };
 
-  const updateUser = (patch: Partial<MockUser>) => {
-    setUser((prev) => {
-      const next = { ...prev, ...patch };
-      if (typeof window !== "undefined") {
-        localStorage.setItem("ac_profile", JSON.stringify(next));
-      }
-      return next;
-    });
+  const logout = () => {
+    setUser(null);
+    localStorage.removeItem("user");
   };
+
+  // Determinamos el rol dinámicamente según la base de datos
+  const mode = user 
+    ? (user.rol === "admin" ? "admin" : "registered") 
+    : "guest";
 
   return (
-    <AuthCtx.Provider value={{ mode, user, setMode, updateUser }}>
+    <AuthContext.Provider value={{ user, mode, login, logout }}>
       {children}
-    </AuthCtx.Provider>
+    </AuthContext.Provider>
   );
 }
 
 export function useAuth() {
-  const ctx = useContext(AuthCtx);
-  if (!ctx)
-    return {
-      mode: "guest" as AuthMode,
-      user: DEFAULT_USER,
-      setMode: () => {},
-      updateUser: () => {},
-    };
-  return ctx;
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error("useAuth debe usarse dentro de un AuthProvider");
+  }
+  return context;
 }

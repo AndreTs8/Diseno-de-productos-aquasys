@@ -1,4 +1,4 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
   Droplets,
   FileText,
@@ -14,12 +14,15 @@ import {
   User,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useAuth } from "@/lib/auth-mock";
+import { useAuth } from "@/lib/auth-mock"; // Ahora este auth-mock maneja datos reales
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { mode, user, setMode } = useAuth();
-  const isRegistered = mode === "registered";
+  
+  // Traemos los datos de la sesión REAL desde tu nuevo AuthProvider
+  const { mode } = useAuth();
+  const isRegistered = mode === "registered" || mode === "admin";
+  const isAdmin = mode === "admin";
 
   const nav = [
     { to: "/", label: "Inicio", icon: Droplets },
@@ -79,27 +82,32 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
 
-          <p className="px-3 pt-6 pb-2 text-[10px] uppercase tracking-[0.18em] text-sidebar-foreground/45 font-medium">
-            Administrador
-          </p>
-          {adminNav.map((item) => {
-            const Icon = item.icon;
-            const active = pathname.startsWith(item.to);
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors ${
-                  active
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                    : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {item.label}
-              </Link>
-            );
-          })}
+          {/* Ocultamos las rutas de admin si el usuario no es administrador */}
+          {isAdmin && (
+            <>
+              <p className="px-3 pt-6 pb-2 text-[10px] uppercase tracking-[0.18em] text-sidebar-foreground/45 font-medium">
+                Administrador
+              </p>
+              {adminNav.map((item) => {
+                const Icon = item.icon;
+                const active = pathname.startsWith(item.to);
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors ${
+                      active
+                        ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                        : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </>
+          )}
         </nav>
 
         <div className="px-6 py-5 border-t border-sidebar-border text-[11px] text-sidebar-foreground/55">
@@ -111,14 +119,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="border-b border-border bg-card px-4 lg:px-8 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 lg:hidden">
             <Droplets className="h-5 w-5 text-accent" />
-            <span className="font-display text-lg">AguaCiudad</span>
+            <span className="font-display text-lg">AquaSys</span>
           </div>
           <div className="hidden lg:block" />
-          <UserMenu
-            mode={mode}
-            userName={user.nombre}
-            onToggle={() => setMode(isRegistered ? "guest" : "registered")}
-          />
+          
+          {/* El UserMenu ahora es inteligente y se controla solo */}
+          <UserMenu />
         </header>
         <main className="flex-1">{children}</main>
       </div>
@@ -126,16 +132,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-function UserMenu({
-  mode,
-  userName,
-  onToggle,
-}: {
-  mode: "guest" | "registered";
-  userName: string;
-  onToggle: () => void;
-}) {
-  const registered = mode === "registered";
+function UserMenu() {
+  const { mode, user, logout } = useAuth();
+  const navigate = useNavigate();
+  const registered = mode === "registered" || mode === "admin";
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -147,7 +147,8 @@ function UserMenu({
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  if (!registered) {
+  // Si no está logueado, mostramos el botón que lleva a la PANTALLA DE LOGIN
+  if (!registered || !user) {
     return (
       <div className="flex items-center gap-2">
         <div className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-3 py-1.5 text-xs font-medium text-muted-foreground">
@@ -155,9 +156,9 @@ function UserMenu({
           Invitado
         </div>
         <button
-          onClick={onToggle}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs hover:bg-secondary"
-          title="Iniciar sesión (demo)"
+          onClick={() => navigate({ to: "/login" })} // Redirección REAL
+          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs hover:bg-secondary transition-colors"
+          title="Iniciar sesión"
         >
           <LogIn className="h-3.5 w-3.5" />
           Entrar
@@ -166,15 +167,16 @@ function UserMenu({
     );
   }
 
+  // Si sí está logueado, mostramos su nombre REAL y su rol
   return (
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-2 rounded-full border border-success/40 bg-success/10 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-success/15"
+        className="inline-flex items-center gap-2 rounded-full border border-success/40 bg-success/10 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-success/15 transition-colors"
       >
         <UserCircle2 className="h-4 w-4 text-success" />
         <span>
-          {userName} · <span className="text-success">Registrado</span>
+          {user.nombre} · <span className="text-success capitalize">{user.rol}</span>
         </span>
         <ChevronDown className="h-3.5 w-3.5 text-success" />
       </button>
@@ -203,14 +205,17 @@ function UserMenu({
             <FileText className="h-4 w-4 text-muted-foreground" /> Mis reportes
           </Link>
           <div className="my-1 border-t border-border" />
+          
+          {/* Botón de Cerrar Sesión REAL */}
           <button
             onClick={() => {
               setOpen(false);
-              onToggle();
+              logout(); // Borra localStorage
+              navigate({ to: "/login" }); // Expulsa al usuario
             }}
-            className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-secondary text-left"
+            className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-secondary text-left text-destructive hover:text-destructive transition-colors"
           >
-            <LogOut className="h-4 w-4 text-muted-foreground" /> Cerrar sesión (demo)
+            <LogOut className="h-4 w-4" /> Cerrar sesión
           </button>
         </div>
       )}

@@ -13,7 +13,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/reportes")
-@CrossOrigin(origins = "*")
 public class ReporteController {
 
     @Autowired
@@ -21,6 +20,12 @@ public class ReporteController {
 
     @Autowired
     private ReporteRepository reporteRepository;
+    // Agrega esto dentro de tu ReporteController.java
+    @GetMapping("/listar")
+    public ResponseEntity<List<Reporte>> listarReportes() {
+        return ResponseEntity.ok(reporteService.obtenerTodos());
+        // Asegúrate de que tu ReporteService tenga el método findAll() o similar
+    }
 
     @GetMapping
     public List<Reporte> obtenerTodos() {
@@ -46,10 +51,19 @@ public class ReporteController {
     private PredictivoIAService predictivoIAService;
 
     @PostMapping("/analizar-ia")
-    public ResponseEntity<Map<String, String>> analizarConIA(@RequestBody Map<String, String> payload) {
+    public ResponseEntity<?> analizarConIA(@RequestBody Map<String, String> payload) {
         String descripcion = payload.get("descripcion");
-        Map<String, String> analisis = predictivoIAService.analizarIncidencia(descripcion);
-        return ResponseEntity.ok(analisis);
+        String direccion = payload.get("direccion");
+        String fotoBase64 = payload.get("fotoBase64");
+
+        try {
+            // El servicio procesa todo y devuelve el JSON que el frontend espera
+            Map<String, Object> resultado = predictivoIAService.analizarConIA(descripcion, direccion, fotoBase64);
+            return ResponseEntity.ok(resultado);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.internalServerError().body("Error al procesar IA: " + e.getMessage());
+        }
     }
 
     @PostMapping("/crear")
@@ -57,4 +71,9 @@ public class ReporteController {
         return ResponseEntity.ok(reporteRepository.save(reporte));
     }
 
+    @PutMapping("/actualizar-estado/{id}")
+    public ResponseEntity<?> actualizarEstado(@PathVariable String id, @RequestBody Map<String, String> body) {
+        // Lógica para buscar el reporte y cambiar su estado (pendiente -> atendido)
+        return ResponseEntity.ok(reporteService.actualizarEstado(id, body.get("estado")));
+    }
 }

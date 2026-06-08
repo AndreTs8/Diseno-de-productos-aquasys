@@ -12,8 +12,8 @@ public class CorsConfig {
         return new WebMvcConfigurer() {
             @Override
             public void addCorsMappings(CorsRegistry registry) {
-                registry.addMapping("/**") // Permite todos los endpoints
-                        .allowedOrigins("http://localhost:5173", "http://localhost:3000") // Puertos de Vite o Create React App
+                registry.addMapping("/**") // Permite todos los endpoints (/api/usuarios, /api/reportes, etc)
+                        .allowedOriginPatterns("*") // ESTA ES LA CLAVE: Evita el conflicto con las credenciales
                         .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                         .allowedHeaders("*")
                         .allowCredentials(true);

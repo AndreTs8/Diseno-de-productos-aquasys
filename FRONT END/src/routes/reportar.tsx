@@ -1,11 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { AppShell } from "@/components/AppShell";
 import { TIPO_LABEL, type ReportType } from "@/lib/mock-reports";
-import { evaluateReport } from "@/lib/ai-evaluate.functions";
 import { useAuth } from "@/lib/auth-mock";
-import { createReport } from "@/lib/reports-store";
 import { useState, useRef } from "react";
+import api from "@/lib/api"; // LA CONEXIÓN A JAVA
 import {
   CheckCircle2,
   MapPin,
@@ -21,7 +19,7 @@ import {
 export const Route = createFileRoute("/reportar")({
   head: () => ({
     meta: [
-      { title: "Reportar avería — AguaCiudad" },
+      { title: "Reportar avería — AquaCiudad" },
       {
         name: "description",
         content:
@@ -43,20 +41,20 @@ type AIResult = {
 
 function ReportarPage() {
   const navigate = useNavigate();
-  const evaluate = useServerFn(evaluateReport);
   const { mode, user } = useAuth();
-  const isRegistered = mode === "registered";
+  const isRegistered = mode === "registered" || mode === "admin";
 
-  const [nombre, setNombre] = useState(isRegistered ? user.nombre : "");
-  const [telefono, setTelefono] = useState(isRegistered ? user.telefono : "");
+  const [nombre, setNombre] = useState(isRegistered && user ? user.nombre : "");
+  const [telefono, setTelefono] = useState(isRegistered && user ? user.telefono : "");
 
   const [tipo, setTipo] = useState<ReportType>("fuga");
   const [prioridad, setPrioridad] = useState<Nivel>("media");
+  const [urgencia, setUrgencia] = useState<Nivel>("media"); // Nuevo estado
   const [descripcion, setDescripcion] = useState("");
   const [direccion, setDireccion] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
 
-  // Foto (guardamos data URL para persistencia)
+  // Foto 
   const fileRef = useRef<HTMLInputElement>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
@@ -99,48 +97,75 @@ function ReportarPage() {
     );
   }
 
+  // --- CORRECCIÓN 1: LLAMAR A JAVA PARA LA IA ---
+  // --- ESTA ES LA FUNCIÓN QUE HACE EL TRABAJO REAL ---
   async function runAI() {
     setAiError(null);
     if (descripcion.trim().length < 10) {
-      setAiError("Escribe al menos una breve descripción para que la IA pueda analizar.");
+      setAiError("Escribe al menos una descripción breve.");
       return;
     }
     setAiLoading(true);
     try {
-      const res = await evaluate({ data: { descripcion, direccion } });
-      if (!res.ok) {
-        setAiError(res.error);
-      } else {
-        setAi(res.result);
-        setTipo(res.result.tipo);
-        setPrioridad(res.result.urgencia);
-      }
+      const res = await api.post("/reportes/analizar-ia", { 
+        descripcion, 
+        direccion,
+        fotoBase64: photoDataUrl 
+      });
+      
+      // AUTOCOMPLETADO AUTOMÁTICO
+      // Asumiendo que el backend ahora devuelve { tipo: "...", gravedad: "...", urgencia: "...", ... }
+      setTipo(res.data.tipo as ReportType);
+      setPrioridad(res.data.gravedad as Nivel); 
+      setUrgencia(res.data.urgencia as Nivel);
+      setDescripcion(res.data.descripcionIa);
+      if(res.data.direccionReferencia) setDireccion(res.data.direccionReferencia);
+      
+      setAi({
+        tipo: res.data.tipo, 
+        gravedad: res.data.gravedad,
+        urgencia: res.data.urgencia,
+        resumen: res.data.descripcionIa,
+        acciones: res.data.acciones 
+      });
+      
     } catch (e) {
       console.error(e);
-      setAiError("No se pudo contactar la IA. Intenta de nuevo.");
+      setAiError("No se pudo conectar con el servidor de IA.");
     } finally {
       setAiLoading(false);
     }
   }
-
-  function onSubmit(e: React.FormEvent) {
+  // --- CORRECCIÓN 2: GUARDAR EN LA BD DE JAVA ---
+  async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const colonia = isRegistered ? user.colonia : direccion.split(",").pop()?.trim() || "Sin colonia";
-    const created = createReport({
-      tipo,
-      descripcion,
-      direccion,
-      colonia,
-      cliente: nombre || "Anónimo",
-      telefono,
-      prioridad,
-      photoDataUrl,
-      coords,
-    });
-    setSubmitted(created.folio);
+    
+    // Armamos el objeto tal como lo espera Spring Boot
+    const nuevoReporte = {
+      id: "r_" + Date.now(),
+      folio: "AG-" + Date.now().toString().slice(-6),
+      usuarioId: isRegistered && user ? user.id : 1, // Usuario logueado o 1 por defecto
+      coloniaId: 1, // Fijo por ahora (Asegúrate de haber creado la colonia 1 en MySQL)
+      tipo: tipo,
+      descripcion: descripcion,
+      descripcionIa: ai?.resumen || "", 
+      gravedadEstimada: ai?.gravedad || prioridad,
+      direccion: direccion,
+      prioridad: prioridad,
+    };
+
+    try {
+      await api.post("/reportes/crear", nuevoReporte);
+      setSubmitted(nuevoReporte.folio);
+    } catch (error) {
+      console.error(error);
+      alert("Error al guardar en la Base de Datos. ¿Creaste la colonia con ID 1?");
+    }
   }
 
   const canSubmit = descripcion.trim().length > 0 && direccion.trim().length > 0;
+
+  // ========== DE AQUÍ PARA ABAJO TODO ES TU DISEÑO ORIGINAL INTACTO ==========
 
   if (submitted) {
     return (
@@ -392,23 +417,38 @@ function ReportarPage() {
               </div>
             </Field>
 
+            {/* --- NIVEL DE URGENCIA (usa el estado urgencia) --- */}
             <Field label="Nivel de urgencia">
-              <div className="flex gap-2">
-                {(["baja", "media", "alta"] as Nivel[]).map((p) => (
-                  <button
-                    type="button"
-                    key={p}
-                    onClick={() => setPrioridad(p)}
-                    className={`flex-1 rounded-md border px-3 py-2 text-sm capitalize ${
-                      prioridad === p
-                        ? "border-accent bg-accent/10 ring-1 ring-accent"
-                        : "border-border bg-card hover:border-accent/40"
-                    }`}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
+                <div className="flex gap-2">
+                  {(["baja", "media", "alta"] as Nivel[]).map((u) => (
+                    <button
+                      type="button"
+                      key={u}
+                      onClick={() => setUrgencia(u)} 
+                      className={`flex-1 p-2 border rounded ${urgencia === u ? "bg-accent text-white" : "bg-gray-100"}`}
+                    >
+                      {u}
+                    </button>
+                  ))}
+                </div>
+            </Field>
+            <Field label="Nivel de Gravedad">
+                <div className="flex gap-2">
+                  {(["baja", "media", "alta"] as Nivel[]).map((g) => (
+                    <button
+                      type="button"
+                      key={g}
+                      onClick={() => setPrioridad(g)}
+                      className={`flex-1 rounded-md border px-3 py-2 text-sm capitalize ${
+                        prioridad === g
+                          ? "border-accent bg-accent/10 ring-1 ring-accent"
+                          : "border-border bg-card hover:border-accent/40"
+                      }`}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
             </Field>
 
             {isRegistered && (
